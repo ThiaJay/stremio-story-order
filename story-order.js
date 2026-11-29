@@ -31,6 +31,8 @@ export function titleScore(a, b) {
   const common = [...la].filter(x => rb.has(x)).length;
   return common / new Set([...la, ...rb]).size;
 }export function parseRuntimeMinutes(value) {
+  // Number(null) and Number("") are 0, which would read an unknown runtime as a zero minute short.
+  if (value == null || String(value).trim() === "") return null;
   if (Number.isFinite(Number(value))) return Number(value);
   const text = String(value || "").toLowerCase();
   const hours = Number(text.match(/(\d+(?:\.\d+)?)\s*h/)?.[1] || 0);
