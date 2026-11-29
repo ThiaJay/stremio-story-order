@@ -30,7 +30,13 @@ export function titleScore(a, b) {
   const rb = new Set(right.split(" "));
   const common = [...la].filter(x => rb.has(x)).length;
   return common / new Set([...la, ...rb]).size;
-}export function parseRuntimeMinutes(value) {
+}function isBlankRuntime(value) {
+  return value === null || (typeof value === "string" && !value.trim());
+}
+
+export function parseRuntimeMinutes(value) {
+  // Number(null) and Number("") are 0, which would read an unknown runtime as a zero minute short.
+  if (value === undefined || isBlankRuntime(value)) return null;
   if (Number.isFinite(Number(value))) return Number(value);
   const text = String(value || "").toLowerCase();
   const hours = Number(text.match(/(\d+(?:\.\d+)?)\s*h/)?.[1] || 0);
@@ -94,6 +100,11 @@ export function upstreamFallbackCandidates(videos, orderOptions = {}, nowMs = Da
   });
 }
 
+function shortFormAdmits(providerType, options) {
+  if (options.shortForm === "all") return true;
+  return options.shortForm === "significant" && providerType === "significant_special";
+}
+
 function providerCandidateAllowed(ep, videos, options, nowMs) {
   if (isFuture(ep, nowMs, options)) return false;
   const type = String(ep.type || "").toLowerCase();
@@ -107,9 +118,10 @@ function providerCandidateAllowed(ep, videos, options, nowMs) {
   const threshold = fullLengthThreshold(videos, options);
   const runtime = parseRuntimeMinutes(ep.runtime);
   const looksShort = titleKind.shortForm || (Number.isFinite(runtime) && runtime < threshold);
-  if (!looksShort) return options.fullLength !== false;
-  if (options.shortForm === "all") return true;
-  return options.shortForm === "significant" && type === "significant_special";
+  if (looksShort) return shortFormAdmits(type, options);
+  if (options.fullLength !== false) return true;
+  // A null or blank length could be short, so keep it where short forms are admitted. An omitted one stays excluded.
+  return isBlankRuntime(ep.runtime) && shortFormAdmits(type, options);
 }
 
 function providerCandidates(episodes, videos, options, nowMs) {
@@ -149,19 +161,25 @@ function matchProviderEpisodes(episodes, seasonZero, videos, options, nowMs) {
       else if (distance <= 3) score += 1;
       const providerType = String(ep.type || "").toLowerCase();
       const videoKind = classifyTitle(videoTitle(video));
+      let nearDateTitleFloor = 0.15;
       if (providerType !== "regular") {
         const epKind = classifyTitle(ep.name);
         const effectiveRuntime = parseRuntimeMinutes(ep.runtime) ?? parseRuntimeMinutes(video.runtime);
         const effectiveShort = epKind.shortForm || videoKind.shortForm || (Number.isFinite(effectiveRuntime) && effectiveRuntime < fullLengthThreshold(videos, options));
         if (effectiveShort && options.shortForm === "exclude") continue;
         if (effectiveShort && options.shortForm === "significant" && providerType !== "significant_special") continue;
+        if (options.fullLength === false && !effectiveShort && Number.isFinite(effectiveRuntime)) continue;
+        // With no length and a null or blank value, a weak title needs settings that would admit it even if it were short.
+        // Where both runtimes are simply omitted, the 0.15 floor still applies.
+        const blankLength = !Number.isFinite(effectiveRuntime) && (isBlankRuntime(ep.runtime) || isBlankRuntime(video.runtime));
+        if (blankLength && !shortFormAdmits(providerType, options)) nearDateTitleFloor = 0.9;
       }
       let acceptable;
       if (providerType === "regular") {
         if (videoKind.shortForm || videoKind.nonStory) continue;
         acceptable = (distance <= 1 && title >= 0.72) || (distance <= 3 && title >= 0.9) || (!Number.isFinite(distance) && title === 1 && runtime >= 0.8);
       } else {
-        acceptable = (distance <= 3 && title >= 0.15) || (distance <= 31 && title >= 0.9) || (!Number.isFinite(distance) && title === 1 && runtime >= 0.8);
+        acceptable = (distance <= 3 && title >= nearDateTitleFloor) || (distance <= 31 && title >= 0.9) || (!Number.isFinite(distance) && title === 1 && runtime >= 0.8);
       }
       if (acceptable && (!best || score > best.score)) best = { ep, video, score, title, runtime, distance };
     }
