@@ -53,6 +53,41 @@ check("a special with a short form title and unknown runtime is still excluded",
   assert.deepEqual(plan.inserted, []);
 });
 
+const weakTitle = "Holiday Adventure Tale";
+const inserted = (videoTitle, videoRuntime, providerRuntime, type, order) => planStoryOrder(
+  [...episodes, special(videoTitle, videoRuntime, "2020-01-08")],
+  [provider("Holiday Story", providerRuntime, "2020-01-08", type)],
+  { order: { upstreamFallback: false, ...order }, nowMs }).inserted.map(item => item.id);
+
+check("unknown length with a weak title match and a matching date is not inserted by default", () => {
+  assert.deepEqual(inserted(weakTitle, undefined, null, "significant_special", {}), []);
+});
+
+check("unknown length does not let a weak insignificant special past the significant short form setting", () => {
+  assert.deepEqual(inserted(weakTitle, null, null, "insignificant_special", { shortForm: "significant", includeInsignificant: true }), []);
+});
+
+check("a weak title match is still accepted when a known runtime shows full length", () => {
+  assert.deepEqual(inserted(weakTitle, 60, null, "significant_special", {}), ["show:0:1"]);
+});
+
+check("a weak title match of unknown length is still accepted where short forms are admitted", () => {
+  for (const shortForm of ["all", "significant"]) {
+    assert.deepEqual(inserted(weakTitle, null, null, "significant_special", { shortForm }), ["show:0:1"], shortForm);
+  }
+});
+
+for (const shortForm of ["all", "significant"]) {
+  check(`turning full length off does not exclude an unknown length special when short form is ${shortForm}`, () => {
+    assert.deepEqual(inserted("Holiday Story", null, null, "significant_special", { fullLength: false, shortForm }), ["show:0:1"]);
+  });
+}
+
+check("turning full length off still excludes known full length and default short form exclusion", () => {
+  assert.deepEqual(inserted("Holiday Story", 60, 60, "significant_special", { fullLength: false, shortForm: "all" }), []);
+  assert.deepEqual(inserted("Holiday Story", null, null, "significant_special", { fullLength: false }), []);
+});
+
 if (failures.length) {
   console.log(`FAIL: unknown runtime suite (${failures.length} failed)`);
   process.exit(1);

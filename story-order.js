@@ -96,6 +96,11 @@ export function upstreamFallbackCandidates(videos, orderOptions = {}, nowMs = Da
   });
 }
 
+function shortFormAdmits(providerType, options) {
+  if (options.shortForm === "all") return true;
+  return options.shortForm === "significant" && providerType === "significant_special";
+}
+
 function providerCandidateAllowed(ep, videos, options, nowMs) {
   if (isFuture(ep, nowMs, options)) return false;
   const type = String(ep.type || "").toLowerCase();
@@ -109,9 +114,10 @@ function providerCandidateAllowed(ep, videos, options, nowMs) {
   const threshold = fullLengthThreshold(videos, options);
   const runtime = parseRuntimeMinutes(ep.runtime);
   const looksShort = titleKind.shortForm || (Number.isFinite(runtime) && runtime < threshold);
-  if (!looksShort) return options.fullLength !== false;
-  if (options.shortForm === "all") return true;
-  return options.shortForm === "significant" && type === "significant_special";
+  if (looksShort) return shortFormAdmits(type, options);
+  if (options.fullLength !== false) return true;
+  // An unknown length could be short, so turning full length off must not remove it.
+  return !Number.isFinite(runtime) && shortFormAdmits(type, options);
 }
 
 function providerCandidates(episodes, videos, options, nowMs) {
@@ -151,19 +157,22 @@ function matchProviderEpisodes(episodes, seasonZero, videos, options, nowMs) {
       else if (distance <= 3) score += 1;
       const providerType = String(ep.type || "").toLowerCase();
       const videoKind = classifyTitle(videoTitle(video));
+      let nearDateTitleFloor = 0.15;
       if (providerType !== "regular") {
         const epKind = classifyTitle(ep.name);
         const effectiveRuntime = parseRuntimeMinutes(ep.runtime) ?? parseRuntimeMinutes(video.runtime);
         const effectiveShort = epKind.shortForm || videoKind.shortForm || (Number.isFinite(effectiveRuntime) && effectiveRuntime < fullLengthThreshold(videos, options));
         if (effectiveShort && options.shortForm === "exclude") continue;
         if (effectiveShort && options.shortForm === "significant" && providerType !== "significant_special") continue;
+        // With no length from either source, a weak title needs settings that would admit it even if it were short.
+        if (!Number.isFinite(effectiveRuntime) && !shortFormAdmits(providerType, options)) nearDateTitleFloor = 0.9;
       }
       let acceptable;
       if (providerType === "regular") {
         if (videoKind.shortForm || videoKind.nonStory) continue;
         acceptable = (distance <= 1 && title >= 0.72) || (distance <= 3 && title >= 0.9) || (!Number.isFinite(distance) && title === 1 && runtime >= 0.8);
       } else {
-        acceptable = (distance <= 3 && title >= 0.15) || (distance <= 31 && title >= 0.9) || (!Number.isFinite(distance) && title === 1 && runtime >= 0.8);
+        acceptable = (distance <= 3 && title >= nearDateTitleFloor) || (distance <= 31 && title >= 0.9) || (!Number.isFinite(distance) && title === 1 && runtime >= 0.8);
       }
       if (acceptable && (!best || score > best.score)) best = { ep, video, score, title, runtime, distance };
     }
