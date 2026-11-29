@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+Unknown episode runtimes.
+
+- Treats a null or blank runtime as unknown rather than zero minutes, so a special is no longer dropped as a short for that reason. Safe can now include a special whose length no source reports when its title and date match strongly.
+- Requires a strong title match for a near date when no source gives a length and a value is null or blank, unless the short-form setting would admit the special.
+- With full-length insertion off, excludes a special whose metadata runtime shows full length when the provider runtime is null or blank.
+- No longer treats two unknown runtimes, or an unknown and a very short one, as matching evidence for an undated entry. This includes regular episode repairs.
+- Leaves unknown runtimes out of the normal episode length used for the full-length threshold.
+
 ## 1.0.34 - 2026-09-25
 
 Setup symbol optical alignment correction.

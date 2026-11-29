@@ -28,7 +28,7 @@ Upstream requests use finite timeouts. JSON response size is bounded even when `
 
 Every transformed series response is checked after transformation. If its video-ID multiset differs from the original, Story Order returns the unmodified metadata response rather than the transformed sequence.
 
-Safe mode excludes short-form and non-story material by default. Fuzzy matching for normal-episode repairs requires close dates and title agreement and rejects entries labelled as prequels, minisodes, tardisodes or extras.
+Safe mode excludes material known or titled as short-form, and non-story material, by default. It cannot exclude an untitled short whose length no source reports. Fuzzy matching for normal-episode repairs requires close dates and title agreement and rejects entries labelled as prequels, minisodes, tardisodes or extras.
 ## Known boundary: stream availability
 
 Story Order does not receive the list of streams returned by other installed addons. It therefore cannot safely skip an episode because a particular stream source is unavailable. Preserving the original video ID is the interoperability mechanism: all installed stream addons remain free to answer the same episode request.

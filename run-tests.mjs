@@ -8,7 +8,8 @@ const deterministic = [
   "test-android-contract.mjs",
   "test-android-tv-watched-actions.mjs",
   "test-cross-title-contract.mjs",
-  "test-unknown-runtime.mjs"
+  "test-unknown-runtime.mjs",
+  "test-unknown-runtime-matrix.mjs"
 ];
 const files = process.argv.includes("--live") ? [...deterministic, "test-live.mjs"] : deterministic;
 

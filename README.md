@@ -60,10 +60,20 @@ The ordering layer is the same in every mode.
 
 ## Ordering profiles
 
-- **Safe** - full-length narrative entries and high-confidence regular-episode repairs. Short-form extras stay in Specials.
+- **Safe** - narrative entries not identified as short-form, plus high-confidence regular-episode repairs. Entries known or titled as short-form stay in Specials. An entry of unknown length can be included, so Safe does not guarantee full length.
 - **Balanced** - additionally includes provider-confirmed significant short-form story entries.
 - **Complete story** - includes all provider-confirmed short-form story entries allowed by the other safety switches.
 - **Custom** - exposes runtime thresholds, insignificant-special handling, non-story extras, future entries and per-series overrides.
+
+"Provider-confirmed" means the ordering provider lists the entry. It does not mean the provider has confirmed its length.
+
+### Unknown runtimes
+
+A missing or blank runtime is unknown, not zero minutes. When the provider gives no runtime, the runtime from the metadata source is used if it has one.
+
+- If neither source gives a length and either value is null or blank, a near date match needs a strong title match unless the short-form setting would admit the entry. If both runtimes are omitted altogether, the looser near date title match still applies.
+- With full-length insertion off, a metadata runtime showing full length excludes the entry. A null or blank provider runtime that is not shown to be full length stays included where the short-form setting admits the entry. An omitted provider runtime stays excluded unless the title marks it as short-form.
+- Unknown runtimes are never evidence that an undated entry matches.
 ## Outage behaviour
 
 Ordering enrichment currently uses TVmaze. Successful public ordering data is cached. If TVmaze is unavailable, Story Order uses stale cached enrichment when available and then falls back to conservative date/runtime inference from the chosen metadata source.

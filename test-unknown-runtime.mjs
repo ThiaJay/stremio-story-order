@@ -88,6 +88,18 @@ check("turning full length off still excludes known full length and default shor
   assert.deepEqual(inserted("Holiday Story", null, null, "significant_special", { fullLength: false }), []);
 });
 
+check("omitted runtimes from both sources keep the earlier weak title decision", () => {
+  assert.deepEqual(inserted(weakTitle, undefined, undefined, "significant_special", {}), ["show:0:1"]);
+  assert.deepEqual(inserted(weakTitle, undefined, undefined, "insignificant_special", { shortForm: "significant", includeInsignificant: true }), ["show:0:1"]);
+});
+
+check("turning full length off excludes a known full length video and an omitted provider runtime", () => {
+  for (const providerRuntime of [undefined, null, ""]) {
+    assert.deepEqual(inserted("Holiday Story", 60, providerRuntime, "significant_special", { fullLength: false, shortForm: "all" }), [], String(providerRuntime));
+  }
+  assert.deepEqual(inserted("Holiday Story", undefined, undefined, "significant_special", { fullLength: false, shortForm: "all" }), []);
+});
+
 if (failures.length) {
   console.log(`FAIL: unknown runtime suite (${failures.length} failed)`);
   process.exit(1);

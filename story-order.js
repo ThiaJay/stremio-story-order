@@ -30,9 +30,13 @@ export function titleScore(a, b) {
   const rb = new Set(right.split(" "));
   const common = [...la].filter(x => rb.has(x)).length;
   return common / new Set([...la, ...rb]).size;
-}export function parseRuntimeMinutes(value) {
+}function isBlankRuntime(value) {
+  return value === null || (typeof value === "string" && !value.trim());
+}
+
+export function parseRuntimeMinutes(value) {
   // Number(null) and Number("") are 0, which would read an unknown runtime as a zero minute short.
-  if (value == null || String(value).trim() === "") return null;
+  if (value === undefined || isBlankRuntime(value)) return null;
   if (Number.isFinite(Number(value))) return Number(value);
   const text = String(value || "").toLowerCase();
   const hours = Number(text.match(/(\d+(?:\.\d+)?)\s*h/)?.[1] || 0);
@@ -116,8 +120,8 @@ function providerCandidateAllowed(ep, videos, options, nowMs) {
   const looksShort = titleKind.shortForm || (Number.isFinite(runtime) && runtime < threshold);
   if (looksShort) return shortFormAdmits(type, options);
   if (options.fullLength !== false) return true;
-  // An unknown length could be short, so turning full length off must not remove it.
-  return !Number.isFinite(runtime) && shortFormAdmits(type, options);
+  // A null or blank length could be short, so keep it where short forms are admitted. An omitted one stays excluded.
+  return isBlankRuntime(ep.runtime) && shortFormAdmits(type, options);
 }
 
 function providerCandidates(episodes, videos, options, nowMs) {
@@ -164,8 +168,11 @@ function matchProviderEpisodes(episodes, seasonZero, videos, options, nowMs) {
         const effectiveShort = epKind.shortForm || videoKind.shortForm || (Number.isFinite(effectiveRuntime) && effectiveRuntime < fullLengthThreshold(videos, options));
         if (effectiveShort && options.shortForm === "exclude") continue;
         if (effectiveShort && options.shortForm === "significant" && providerType !== "significant_special") continue;
-        // With no length from either source, a weak title needs settings that would admit it even if it were short.
-        if (!Number.isFinite(effectiveRuntime) && !shortFormAdmits(providerType, options)) nearDateTitleFloor = 0.9;
+        if (options.fullLength === false && !effectiveShort && Number.isFinite(effectiveRuntime)) continue;
+        // With no length and a null or blank value, a weak title needs settings that would admit it even if it were short.
+        // Where both runtimes are simply omitted, the 0.15 floor still applies.
+        const blankLength = !Number.isFinite(effectiveRuntime) && (isBlankRuntime(ep.runtime) || isBlankRuntime(video.runtime));
+        if (blankLength && !shortFormAdmits(providerType, options)) nearDateTitleFloor = 0.9;
       }
       let acceptable;
       if (providerType === "regular") {
