@@ -150,7 +150,9 @@ the canonical integer season number from the ordinary season view, not Story
 Order display position. The existing Core season action applies to *every*
 listed episode in that season. Until Core has a released-only season mutation,
 the reference **refuses either watched or unwatched season actions** when even
-one listed episode is unreleased or its release date is unknown. Existing released seasons can
+one listed episode is unreleased or its release date is unknown. Release timestamps and the
+client-supplied current time must be structurally valid RFC 3339 values with real calendar dates;
+JavaScript-normalised impossible dates such as 30 February fail closed. Existing released seasons can
 produce a confirmed payload. The existing Core action can also mark released
 episodes in a series independently of season view. Explicit season zero
 operations require separate design and are not issued by this reference.

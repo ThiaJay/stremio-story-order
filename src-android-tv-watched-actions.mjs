@@ -3,21 +3,51 @@ import stableStoryOrderVideos from "./src-android-contract-reference.mjs";
 // Pure Android TV / Fire TV client integration reference. Does not contact Stremio.
 function validMeta(meta, expectedMetaId) {
   if (!meta || meta.type !== "series" || typeof meta.id !== "string"
-      || meta.id !== expectedMetaId || !Array.isArray(meta.videos) || meta.videos.length === 0) {
+      || meta.id.trim().length === 0 || meta.id !== expectedMetaId
+      || !Array.isArray(meta.videos) || meta.videos.length === 0) {
     return false;
   }
   const ids = meta.videos.map((video) => video?.id);
-  return ids.every((id) => typeof id === "string" && id.length > 0)
+  return ids.every((id) => typeof id === "string" && id.trim().length > 0)
       && new Set(ids).size === ids.length
       && meta.videos.every((video) => Number.isInteger(video.season) && video.season >= 0);
 }
 
-function released(video, when) {
-  if (typeof video.released !== "string" || !/(?:Z|[+-]\d{2}:\d{2})$/.test(video.released)) {
-    return false;
+function parseRfc3339(value) {
+  if (typeof value !== "string") return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|([+-])(\d{2}):(\d{2}))$/.exec(value);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  const millisecond = Number((match[7] || ".0").slice(1, 4).padEnd(3, "0"));
+  const local = new Date(0);
+  local.setUTCFullYear(year, month - 1, day);
+  local.setUTCHours(hour, minute, second, millisecond);
+  if (local.getUTCFullYear() !== year || local.getUTCMonth() !== month - 1
+      || local.getUTCDate() !== day || local.getUTCHours() !== hour
+      || local.getUTCMinutes() !== minute || local.getUTCSeconds() !== second) {
+    return null;
   }
-  const instant = Date.parse(video.released);
-  return Number.isFinite(instant) && instant <= when;
+
+  let offset = 0;
+  if (match[8] !== "Z") {
+    const offsetHour = Number(match[10]);
+    const offsetMinute = Number(match[11]);
+    if (offsetHour > 23 || offsetMinute > 59) return null;
+    offset = (offsetHour * 60 + offsetMinute) * 60_000;
+    if (match[9] === "-") offset *= -1;
+  }
+  return local.getTime() - offset;
+}
+
+function released(video, when) {
+  const instant = parseRfc3339(video.released);
+  return instant !== null && instant <= when;
 }
 
 function storyMembers(meta) {
@@ -33,12 +63,11 @@ export function prepareTvWatchedAction({
   if (metaReady !== true || libraryReady !== true
       || typeof isWatched !== "boolean" || !validMeta(meta, expectedMetaId)
       || !/^[a-f0-9]{64}$/.test(accountFingerprint || "")
-      || !/^[a-f0-9]{64}$/.test(libraryItemFingerprint || "")
-      || typeof now !== "string" || !/(?:Z|[+-]\d{2}:\d{2})$/.test(now)) {
+      || !/^[a-f0-9]{64}$/.test(libraryItemFingerprint || "")) {
     return null;
   }
-  const when = Date.parse(now);
-  if (!Number.isFinite(when)) return null;
+  const when = parseRfc3339(now);
+  if (when === null) return null;
 
   let videos, payload;
   if (scope === "series" && season == null) {
