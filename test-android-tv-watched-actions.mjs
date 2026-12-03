@@ -114,5 +114,50 @@ assert.equal(sendOnce(title, inputs, confirmedRemote), null,
 assert.equal(sendOnce(title, { ...inputs, libraryItemFingerprint: "c".repeat(64) },
   confirmedRemote), null, "changed account records must be reloaded first");
 
+const impossibleDateMeta = {
+  ...meta,
+  behaviorHints: undefined,
+  videos: [{
+    id: "tt1234567:1:99", season: 1, episode: 99,
+    released: "2025-02-30T00:00:00Z"
+  }]
+};
+const impossibleDateInputs = {
+  ...inputs, meta: impossibleDateMeta, expectedMetaId: impossibleDateMeta.id,
+  now: "2025-03-03T00:00:00Z"
+};
+assert.equal(prepareTvWatchedAction(impossibleDateInputs), null,
+  "normalised impossible calendar dates must not authorize a title action");
+assert.equal(prepareTvWatchedAction({
+  ...impossibleDateInputs, scope: "season", season: 1
+}), null, "normalised impossible calendar dates must not authorize a season action");
+assert.equal(prepareTvWatchedAction({
+  ...inputs, now: "2026-02-30T00:00:00Z"
+}), null, "an impossible current date must fail closed");
+assert.equal(prepareTvWatchedAction({
+  ...inputs, meta: { ...meta, id: "" }, expectedMetaId: ""
+}), null, "an empty metadata identity must fail closed");
+assert.equal(prepareTvWatchedAction({
+  ...inputs,
+  meta: {
+    ...meta,
+    behaviorHints: undefined,
+    videos: [{ id: "   ", season: 1, episode: 1, released: "2025-01-01T00:00:00Z" }]
+  }
+}), null, "a whitespace-only canonical video identity must fail closed");
+
+const offsetDateMeta = {
+  ...meta,
+  behaviorHints: undefined,
+  videos: [{
+    id: "tt1234567:1:100", season: 1, episode: 100,
+    released: "2024-02-29T01:00:00.123456+01:00"
+  }]
+};
+assert.ok(prepareTvWatchedAction({
+  ...inputs, meta: offsetDateMeta, expectedMetaId: offsetDateMeta.id,
+  scope: "season", season: 1, now: "2024-02-29T00:00:01Z"
+}), "valid leap-day RFC3339 timestamps with an offset remain accepted");
+
 assert.deepEqual(meta, before, "preparation and confirmation never mutate metadata");
 console.log("PASS: Fire TV bulk watched action payload and fail closed UI contract");
